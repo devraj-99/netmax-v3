@@ -92,6 +92,8 @@ import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryPlaybackResult
 import com.nuvio.app.features.cloud.CloudLibraryPlaybackTargetLookupResult
 import com.nuvio.app.features.cloud.CloudLibraryRepository
+import com.nuvio.app.features.linkplay.LinkPlaybackContentType
+import com.nuvio.app.features.linkplay.LinkPlaybackTarget
 import com.nuvio.app.features.localvideos.LocalVideoContentType
 import com.nuvio.app.features.localvideos.LocalVideoItem
 import com.nuvio.app.features.localvideos.LocalVideoAutoNextBus
@@ -316,6 +318,7 @@ internal fun MainAppContent(
     val localVideoPlayFailedText = stringResource(Res.string.local_video_play_failed)
     val playingNextToastText = stringResource(Res.string.player_playing_next_toast)
     val localVideosProviderLabel = stringResource(Res.string.local_videos_provider_label)
+    val linkPlaybackProviderLabel = stringResource(Res.string.link_play_provider_label)
     val cloudLibraryPlayDisabledText = stringResource(Res.string.cloud_library_play_disabled)
     val cloudLibraryPlayNotConnectedText = stringResource(Res.string.cloud_library_play_not_connected)
     val nativeTabHomeTitle = stringResource(Res.string.compose_nav_home)
@@ -982,6 +985,33 @@ internal fun MainAppContent(
             return true
         }
 
+        fun launchLinkPlayback(target: LinkPlaybackTarget) {
+            val playbackTitle = target.suggestedTitle.ifBlank { target.playbackUrl }
+            // The link itself is never persisted: no watch-progress entry and no continue
+            // watching row is created for link playback (see WatchProgressRepository.upsert).
+            val videoId = "link:${(target.playbackUrl.hashCode().toLong() and 0xFFFFFFFFL).toString(16)}
+            val playerLaunch = PlayerLaunch(
+                profileId = activePlaybackProfileId,
+                title = playbackTitle,
+                sourceUrl = target.playbackUrl,
+                streamType = target.streamType,
+                streamTitle = playbackTitle,
+                streamSubtitle = target.contentType,
+                providerName = linkPlaybackProviderLabel,
+                providerAddonId = "link:direct",
+                contentType = LinkPlaybackContentType,
+                videoId = videoId,
+                parentMetaId = videoId,
+                parentMetaType = LinkPlaybackContentType,
+            )
+            if (playerSettingsUiState.externalPlayerEnabled) {
+                coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                return
+            }
+            val launchId = PlayerLaunchStore.put(playerLaunch)
+            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
+
         // Resume a continue-watching/history entry that points at an on-device local video
         // directly from the saved local file - never via provider (stream) search.
         suspend fun resumeLocalContinueWatching(item: ContinueWatchingItem, startFromBeginning: Boolean): Boolean {
@@ -1499,6 +1529,7 @@ internal fun MainAppContent(
                                         }
                                     }
                                 },
+                                onPlayFromLink = { target -> launchLinkPlayback(target) },
                                 onConnectCloudClick = {
                                     if (useNativeNavigation && !isTabletLayout) {
                                         activateTab(AppScreenTab.Settings)

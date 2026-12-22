@@ -81,6 +81,9 @@ import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
+import com.nuvio.app.features.linkplay.LinkPlaybackTarget
+import com.nuvio.app.features.linkplay.PlayFromLinkDialog
+import com.nuvio.app.features.linkplay.PlayFromLinkEntry
 import com.nuvio.app.features.localvideos.LocalVideoItem
 import com.nuvio.app.features.localvideos.LocalVideosRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
@@ -108,6 +111,7 @@ fun LibraryScreen(
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     onLocalVideoPlay: ((LocalVideoItem) -> Unit)? = null,
+    onPlayFromLink: ((LinkPlaybackTarget) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
@@ -145,6 +149,7 @@ fun LibraryScreen(
     var selectedCloudItemKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLibrarySectionKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLibraryType by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPlayFromLinkDialog by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val isRemoteSource = uiState.sourceMode != LibrarySourceMode.LOCAL
@@ -458,7 +463,21 @@ fun LibraryScreen(
                     }
                 }
             }
+
+            item(key = "library-play-from-link") {
+                PlayFromLinkEntry(
+                    onClick = { showPlayFromLinkDialog = true },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
         }
+    }
+
+    if (showPlayFromLinkDialog) {
+        PlayFromLinkDialog(
+            onDismiss = { showPlayFromLinkDialog = false },
+            onPlay = { target -> onPlayFromLink?.invoke(target) },
+        )
     }
 }
 

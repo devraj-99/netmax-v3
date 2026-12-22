@@ -46,6 +46,7 @@ import com.nuvio.app.features.home.HomeScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.youtube.YouTubeVideoItem
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.linkplay.LinkPlaybackTarget
 import com.nuvio.app.features.localvideos.LocalVideoItem
 import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.LibrarySection
@@ -122,6 +123,7 @@ internal data class AppTabActions(
     val onLibrarySectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onLocalVideoPlay: ((LocalVideoItem) -> Unit)? = null,
+    val onPlayFromLink: ((LinkPlaybackTarget) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
@@ -213,6 +215,7 @@ internal fun AppTabHost(
                         onSectionViewAllClick = actions.onLibrarySectionViewAllClick,
                         onCloudFilePlay = actions.onCloudFilePlay,
                         onLocalVideoPlay = actions.onLocalVideoPlay,
+                        onPlayFromLink = actions.onPlayFromLink,
                         onConnectCloudClick = actions.onConnectCloudClick,
                         disintegrationRequest = state.libraryDisintegrationRequest,
                     )
