@@ -989,7 +989,7 @@ internal fun MainAppContent(
             val playbackTitle = target.suggestedTitle.ifBlank { target.playbackUrl }
             // The link itself is never persisted: no watch-progress entry and no continue
             // watching row is created for link playback (see WatchProgressRepository.upsert).
-            val videoId = "link:${(target.playbackUrl.hashCode().toLong() and 0xFFFFFFFFL).toString(16)}
+            val videoId = "link:${(target.playbackUrl.hashCode().toLong() and 0xFFFFFFFFL).toString(16)}"
             val playerLaunch = PlayerLaunch(
                 profileId = activePlaybackProfileId,
                 title = playbackTitle,
