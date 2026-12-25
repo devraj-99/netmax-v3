@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
@@ -10,20 +11,31 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import com.nuvio.app.R
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal const val DOWNLOAD_SERVICE_TAG = "DownloadForeground"
 internal const val DOWNLOAD_SERVICE_NOTIFICATION_ID = 0x444E
 private const val ACTION_START_DOWNLOAD_SERVICE = "com.nuvio.app.downloads.START_SERVICE"
 private const val ACTION_STOP_DOWNLOAD_SERVICE = "com.nuvio.app.downloads.STOP_SERVICE"
+private const val DOWNLOAD_CHANNEL_ID = "downloads_live_status"
 
 class DownloadForegroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var promotedToForeground = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        // Started with startForegroundService(): Android kills the process when startForeground()
+        // is not called within ~5 seconds, so promote before anything else. A sticky restart with
+        // no notification in memory promotes with a minimal one and is stopped by onStartCommand.
+        promotedToForeground = promoteToForeground()
+        if (!promotedToForeground) {
+            stopSelf()
+            return
+        }
         acquireWakeLock()
     }
 
@@ -35,19 +47,34 @@ class DownloadForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        if (action != ACTION_START_DOWNLOAD_SERVICE) {
+        if (!promotedToForeground || action != ACTION_START_DOWNLOAD_SERVICE) {
+            stopForegroundService()
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
+        // onCreate already promoted the service; refresh the notification with the live one.
         val notification = DownloadServiceState.notification
-        val notifId = DownloadServiceState.notificationId
         if (notification == null) {
+            stopForegroundService()
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        runCatching {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.notify(DownloadServiceState.notificationId, notification)
+        }.onFailure { error ->
+            Log.w(DOWNLOAD_SERVICE_TAG, "Failed to publish download notification", error)
+        }
 
-        val started = runCatching {
+        acquireWakeLock()
+        return START_STICKY
+    }
+
+    private fun promoteToForeground(): Boolean {
+        val notification = DownloadServiceState.notification ?: buildFallbackNotification()
+        val notifId = DownloadServiceState.notificationId
+        val promoted = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
                     notifId,
@@ -60,14 +87,41 @@ class DownloadForegroundService : Service() {
         }.onFailure { error ->
             Log.w(DOWNLOAD_SERVICE_TAG, "Failed to promote download foreground service", error)
         }.isSuccess
-
-        if (!started) {
-            stopSelf(startId)
-            return START_NOT_STICKY
+        if (!promoted) {
+            Log.w(DOWNLOAD_SERVICE_TAG, "Stopping download service: foreground promotion was refused")
         }
+        return promoted
+    }
 
-        acquireWakeLock()
-        return START_STICKY
+    private fun buildFallbackNotification(): Notification {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            if (manager?.getNotificationChannel(DOWNLOAD_CHANNEL_ID) == null) {
+                manager?.createNotificationChannel(
+                    NotificationChannel(
+                        DOWNLOAD_CHANNEL_ID,
+                        "Downloads",
+                        NotificationManager.IMPORTANCE_LOW,
+                    ).apply {
+                        description = "Download progress"
+                    },
+                )
+            }
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, DOWNLOAD_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setSmallIcon(R.drawable.ic_notification_small)
+            .setContentTitle("NETMAX")
+            .setContentText("Download")
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
     }
 
     override fun onDestroy() {
