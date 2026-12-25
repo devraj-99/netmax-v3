@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -102,7 +101,7 @@ internal class AndroidPlayerNowPlayingController(
 
     init {
         if (AppFeaturePolicy.mediaPlaybackForegroundServiceEnabled) {
-            createNotificationChannel(appContext)
+            ensureNowPlayingChannel(appContext)
         }
         AndroidNowPlayingActionDispatcher.register(this)
     }
@@ -359,23 +358,6 @@ private object AndroidNowPlayingActionDispatcher {
     fun dispatch(action: String?) {
         controllerRef?.get()?.handleAction(action)
     }
-}
-
-private fun createNotificationChannel(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return
-    val channel = NotificationChannel(
-        NOW_PLAYING_CHANNEL_ID,
-        "Playback",
-        NotificationManager.IMPORTANCE_LOW,
-    ).apply {
-        description = "Media playback controls"
-        setSound(null, null)
-        enableVibration(false)
-        setShowBadge(false)
-        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-    }
-    manager.createNotificationChannel(channel)
 }
 
 private fun buildNotification(
